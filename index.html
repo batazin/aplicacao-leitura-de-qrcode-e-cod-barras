@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Scanner Inteligente - Código de Barras e QR Code</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 10px;
+      margin: 0;
+      background: #f5f7fa;
+    }
+    .container {
+      max-width: 450px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    h1 {
+      color: #2d3748;
+      margin-bottom: 20px;
+      font-size: 24px;
+    }
+    
+    .scan-modes {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .mode-btn {
+      flex: 1;
+      padding: 12px;
+      border: 2px solid #e2e8f0;
+      border-radius: 8px;
+      background: white;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    .mode-btn.active {
+      border-color: #4299e1;
+      background: #ebf8ff;
+      color: #2b6cb0;
+    }
+    .mode-btn:hover {
+      border-color: #cbd5e0;
+    }
+    
+    #reader { 
+      width: 100%; 
+      margin: 20px 0;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 3px solid #e2e8f0;
+      background: #f7fafc;
+      min-height: 300px;
+      position: relative;
+    }
+    
+    .scanner-overlay {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 10;
+    }
+    
+    .qr-overlay {
+      width: 200px;
+      height: 200px;
+      border: 3px solid #4299e1;
+      border-radius: 12px;
+      background: rgba(66, 153, 225, 0.1);
+    }
+    
+    .barcode-overlay {
+      width: 380px;
+      height: 150px;
+      border: 3px solid #48bb78;
+      border-radius: 8px;
+      background: rgba(72, 187, 120, 0.1);
+      position: relative;
+    }
+    
+    .barcode-overlay::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 10px;
+      right: 10px;
+      height: 2px;
+      background: #48bb78;
+      transform: translateY(-50%);
+      animation: scan-line-horizontal 2s ease-in-out infinite;
+    }
+    
+    @keyframes scan-line {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 1; }
+    }
+    
+    @keyframes scan-line-horizontal {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 1; }
+    }
+    
+    button { 
+      width: 100%;
+      margin: 8px 0;
+      padding: 16px 20px;
+      font-size: 16px;
+      font-weight: 600;
+      background: #4299e1;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    button:hover {
+      background: #3182ce;
+      transform: translateY(-1px);
+    }
+    button:active {
+      transform: translateY(0);
+    }
+    button:disabled {
+      background: #a0aec0;
+      cursor: not-allowed;
+      transform: none;
+    }
+    
+    .success-btn { background: #48bb78; }
+    .success-btn:hover { background: #38a169; }
+    
+    .danger-btn { background: #f56565; }
+    .danger-btn:hover { background: #e53e3e; }
+    
+    #result { 
+      margin: 20px 0;
+      padding: 20px;
+      border-radius: 12px;
+      word-break: break-all;
+      font-family: 'Courier New', monospace;
+      background: #f0fff4;
+      border: 2px solid #48bb78;
+      display: none;
+      position: relative;
+    }
+    
+    .copy-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: auto;
+      padding: 6px 12px;
+      font-size: 12px;
+      margin: 0;
+      background: #4299e1;
+    }
+    
+    .status {
+      margin: 15px 0;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .status.info { background: #ebf8ff; color: #2b6cb0; border: 1px solid #bee3f8; }
+    .status.success { background: #f0fff4; color: #22543d; border: 1px solid #9ae6b4; }
+    .status.error { background: #fed7d7; color: #742a2a; border: 1px solid #feb2b2; }
+    .status.warning { background: #fefcbf; color: #744210; border: 1px solid #faf089; }
+    
+    .tips {
+      background: white;
+      padding: 15px;
+      border-radius: 10px;
+      margin-top: 20px;
+      font-size: 13px;
+      color: #4a5568;
+      text-align: left;
+    }
+    .tips h4 {
+      margin: 0 0 10px 0;
+      color: #2d3748;
+      text-align: center;
+    }
+    .tips ul {
+      margin: 0;
+      padding-left: 20px;
+    }
+    .tips li {
+      margin-bottom: 5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📱 Scanner Inteligente</h1>
+    
+    <div class="scan-modes">
+      <div class="mode-btn active" id="qrMode" onclick="setMode('qr')">
+        📱 QR Code
+      </div>
+      <div class="mode-btn" id="barcodeMode" onclick="setMode('barcode')">
+        📊 Código de Barras
+      </div>
+    </div>
+    
+    <button id="startBtn" onclick="startScanner()">📷 Iniciar Scanner</button>
+    <button id="stopBtn" onclick="stopScanner()" class="danger-btn" style="display:none;">❌ Parar Scanner</button>
+    
+    <div id="status" class="status info">Escolha o tipo de código e clique em "Iniciar Scanner"</div>
+    
+    <div id="reader" style="display:none;">
+      <div class="scanner-overlay">
+        <div id="qrOverlay" class="qr-overlay"></div>
+        <div id="barcodeOverlay" class="barcode-overlay" style="display:none;"></div>
+      </div>
+    </div>
+    
+    <div id="result">
+      <button class="copy-btn" onclick="copyResult()">📋 Copiar</button>
+      <div id="resultContent"></div>
+    </div>
+    
+    <div class="tips">
+      <h4>💡 Dicas para melhor leitura:</h4>
+      <ul id="tipsList">
+        <li>Posicione o QR Code dentro do quadrado azul</li>
+        <li>Mantenha distância de 10-30cm</li>
+        <li>Certifique-se que está reto e nítido</li>
+        <li>Evite reflexos na tela</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    let html5QrcodeScanner;
+    let isScanning = false;
+    let currentMode = 'qr'; // 'qr' ou 'barcode'
+    let lastResult = '';
+
+    // Configurações otimizadas para cada tipo
+    const scanConfigs = {
+      qr: {
+        fps: 10,
+        qrbox: { width: 200, height: 200 },
+        aspectRatio: 1.0,
+        disableFlip: false,
+        formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE]
+      },
+      barcode: {
+        fps: 15,
+        qrbox: { width: 380, height: 150 },
+        aspectRatio: 2.5,
+        disableFlip: true,
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.CODE_93,
+          Html5QrcodeSupportedFormats.CODABAR,
+          Html5QrcodeSupportedFormats.ITF
+        ]
+      }
+    };
+
+    // Função para trocar modo
+    function setMode(mode) {
+      if (isScanning) {
+        stopScanner();
+        // Aguardar um pouco antes de continuar
+        setTimeout(() => {
+          changeMode(mode);
+        }, 500);
+      } else {
+        changeMode(mode);
+      }
+    }
+
+    function changeMode(mode) {
+      currentMode = mode;
+      
+      // Atualizar UI
+      document.getElementById('qrMode').classList.toggle('active', mode === 'qr');
+      document.getElementById('barcodeMode').classList.toggle('active', mode === 'barcode');
+      
+      // Atualizar overlay
+      document.getElementById('qrOverlay').style.display = mode === 'qr' ? 'block' : 'none';
+      document.getElementById('barcodeOverlay').style.display = mode === 'barcode' ? 'block' : 'none';
+      
+      // Atualizar dicas
+      updateTips(mode);
+      
+      updateStatus(`Modo ${mode === 'qr' ? 'QR Code' : 'Código de Barras'} selecionado`, 'info');
+    }
+
+    function updateTips(mode) {
+      const tipsList = document.getElementById('tipsList');
+      if (mode === 'qr') {
+        tipsList.innerHTML = `
+          <li>Posicione o QR Code dentro do quadrado azul</li>
+          <li>Mantenha distância de 10-30cm</li>
+          <li>Certifique-se que está reto e nítido</li>
+          <li>Evite reflexos na tela</li>
+        `;
+      } else {
+        tipsList.innerHTML = `
+          <li><strong>Posicione o código horizontalmente no retângulo verde</strong></li>
+          <li>Mantenha distância de 15-30cm (mais longe que QR Code)</li>
+          <li>Certifique-se que todas as barras estão dentro da área</li>
+          <li>Use boa iluminação - códigos de barras precisam de mais luz</li>
+          <li>Mantenha o celular bem firme por alguns segundos</li>
+          <li>Tente diferentes ângulos se não funcionar</li>
+        `;
+      }
+    }
+
+    function updateStatus(message, type = 'info') {
+      const status = document.getElementById('status');
+      status.className = `status ${type}`;
+      status.innerHTML = message;
+    }
+
+    function showResult(text, format = '') {
+      lastResult = text;
+      const result = document.getElementById('result');
+      const resultContent = document.getElementById('resultContent');
+      
+      resultContent.innerHTML = `
+        <div style="margin-bottom: 10px;">
+          <strong>✅ ${format || (currentMode === 'qr' ? 'QR Code' : 'Código de Barras')} detectado!</strong>
+        </div>
+        <div style="font-size: 16px; line-height: 1.4;">
+          ${text}
+        </div>
+      `;
+      
+      result.style.display = 'block';
+      
+      // Vibrar
+      if (navigator.vibrate) {
+        navigator.vibrate([200, 100, 200]);
+      }
+      
+      updateStatus('✅ Código lido com sucesso! Use o botão "Copiar" se necessário.', 'success');
+    }
+
+    function copyResult() {
+      if (!lastResult) return;
+      
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(lastResult).then(() => {
+          updateStatus('📋 Código copiado para a área de transferência!', 'success');
+        });
+      } else {
+        // Fallback para navegadores antigos
+        const textarea = document.createElement('textarea');
+        textarea.value = lastResult;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        updateStatus('📋 Código copiado!', 'success');
+      }
+    }
+
+    function startScanner() {
+      if (isScanning) return;
+      
+      updateStatus('🔍 Verificando permissões da câmera...', 'warning');
+      
+      // Verificar se o navegador suporta getUserMedia
+      if (!navigator.mediaDevices) {
+        // Tentar método antigo como fallback
+        navigator.mediaDevices = {};
+        if (navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia) {
+          navigator.mediaDevices.getUserMedia = function(constraints) {
+            const getUserMedia = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia;
+            return new Promise((resolve, reject) => {
+              getUserMedia.call(navigator, constraints, resolve, reject);
+            });
+          };
+        }
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        updateStatus(`
+          ❌ Navegador incompatível<br><br>
+          <strong>📱 Requisitos:</strong><br>
+          • Chrome 53+ ou Safari 11+<br>
+          • Conexão HTTPS (Live Server já usa)<br>
+          • Permissão de câmera
+        `, 'error');
+        return;
+      }
+
+      // Verificar contexto de segurança
+      const isLocalNetwork = location.hostname === 'localhost' || 
+                            location.hostname === '127.0.0.1' ||
+                            location.hostname.startsWith('192.168.') ||
+                            location.hostname.startsWith('10.') ||
+                            location.hostname.startsWith('172.16.') ||
+                            location.hostname.includes('.local');
+
+      if (!isLocalNetwork && location.protocol !== 'https:') {
+        updateStatus(`
+          🔒 <strong>Acesso à câmera bloqueado!</strong><br><br>
+          Acesse via: <code>https://${location.hostname}:${location.port}</code><br>
+          Ou baixe o arquivo para o celular
+        `, 'error');
+        // Continuar mesmo assim para tentar
+      }
+
+      try {
+        document.getElementById('reader').style.display = 'block';
+        document.getElementById('result').style.display = 'none';
+        document.getElementById('startBtn').style.display = 'none';
+        document.getElementById('stopBtn').style.display = 'block';
+        
+        updateStatus('📷 Iniciando câmera...', 'warning');
+        
+        html5QrcodeScanner = new Html5Qrcode("reader");
+        
+        const config = scanConfigs[currentMode];
+        
+        // Tentar diferentes configurações de câmera
+        const cameraConfigs = currentMode === 'barcode' ? [
+          // Configurações otimizadas para código de barras
+          { facingMode: "environment" },
+          { facingMode: "user" },
+          "environment"
+        ] : [
+          // Configurações para QR Code (mantém original)
+          { facingMode: "environment" },
+          { facingMode: "user" },
+          "environment",
+          "user"
+        ];
+
+        let configIndex = 0;
+
+        function tryNextCamera() {
+          if (configIndex >= cameraConfigs.length) {
+            updateStatus('❌ Não foi possível acessar a câmera. Verifique as permissões.', 'error');
+            stopScanner();
+            return;
+          }
+
+          const cameraConfig = cameraConfigs[configIndex];
+          updateStatus(`📷 Tentando câmera ${configIndex + 1}/${cameraConfigs.length}...`, 'warning');
+
+          html5QrcodeScanner.start(
+            cameraConfig,
+            config,
+            (decodedText, decodedResult) => {
+              // Sucesso na leitura
+              showResult(decodedText, decodedResult.result.format?.formatName);
+              stopScanner();
+            },
+            (errorMessage) => {
+              // Erros de leitura são normais durante o scan
+            }
+          ).then(() => {
+            isScanning = true;
+            if (currentMode === 'barcode') {
+              updateStatus(`� Posicione o código de barras no retângulo verde. Mantenha firme e com boa luz.`, 'info');
+            } else {
+              updateStatus(`📱 Aponte para um QR Code`, 'info');
+            }
+          }).catch((err) => {
+            console.error('Erro ao iniciar câmera:', err);
+            configIndex++;
+            tryNextCamera();
+          });
+        }
+
+        tryNextCamera();
+        
+      } catch (error) {
+        console.error('Erro geral:', error);
+        updateStatus(`❌ Erro inesperado: ${error.message}`, 'error');
+        stopScanner();
+      }
+    }
+
+    function stopScanner() {
+      if (html5QrcodeScanner && isScanning) {
+        isScanning = false; // Marcar como não escaneando primeiro
+        html5QrcodeScanner.stop().then(() => {
+          console.log('Scanner parado com sucesso');
+        }).catch((err) => {
+          console.error('Erro ao parar scanner:', err);
+        });
+      }
+      
+      document.getElementById('reader').style.display = 'none';
+      document.getElementById('startBtn').style.display = 'block';
+      document.getElementById('stopBtn').style.display = 'none';
+      updateStatus('📱 Scanner parado. Escolha o tipo de código e inicie novamente.', 'info');
+    }
+
+    // Verificar permissões ao carregar a página
+    window.addEventListener('load', function() {
+      // Inicializar com modo QR
+      setMode('qr');
+      
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        updateStatus('✅ Scanner pronto! Escolha o tipo de código e clique em "Iniciar Scanner".', 'success');
+      } else {
+        updateStatus('⚠️ Navegador com suporte limitado. Atualize para uma versão mais recente.', 'warning');
+      }
+    });
+  </script>
+</body>
+</html>

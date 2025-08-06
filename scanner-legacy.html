@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📱 Scanner LEGACY (SEM HTTPS)</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 10px;
+      margin: 0;
+      background: #f0f2f5;
+    }
+    .container {
+      max-width: 400px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 15px;
+      padding: 20px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    h1 { color: #1a73e8; margin-bottom: 20px; }
+    
+    button { 
+      width: 100%;
+      margin: 10px 0;
+      padding: 15px;
+      font-size: 18px;
+      background: #1a73e8;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .orange { background: #fbbc04; color: black; }
+    .red { background: #ea4335; }
+    .green { background: #4caf50; }
+    
+    #videoContainer {
+      margin: 20px 0;
+      border: 3px solid #ddd;
+      border-radius: 10px;
+      overflow: hidden;
+      display: none;
+    }
+    
+    video {
+      width: 100%;
+      height: 250px;
+      object-fit: cover;
+    }
+    
+    #result {
+      margin: 15px 0;
+      padding: 15px;
+      border-radius: 10px;
+      word-break: break-all;
+      font-family: monospace;
+      background: #e8f5e8;
+      border: 2px solid #34a853;
+      display: none;
+    }
+    
+    .status {
+      margin: 10px 0;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .error { background: #fce8e6; color: #d93025; border: 1px solid #ea4335; }
+    .success { background: #e6f4ea; color: #137333; border: 1px solid #34a853; }
+    .warning { background: #fef7e0; color: #b06000; border: 1px solid #fbbc04; }
+    .info { background: #e8f0fe; color: #1a73e8; border: 1px solid #1a73e8; }
+    
+    canvas { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📱 Scanner LEGACY</h1>
+    <p style="font-size: 14px; color: #666;">
+      Para navegadores sem suporte completo a MediaDevices
+    </p>
+    
+    <button onclick="testLegacyCamera()" class="orange">
+      🔍 TESTAR CÂMERA LEGACY
+    </button>
+    
+    <button id="startBtn" onclick="startLegacyCamera()" style="display:none;" class="green">
+      📷 INICIAR CÂMERA
+    </button>
+    
+    <button id="captureBtn" onclick="captureAndScan()" style="display:none;">
+      📸 CAPTURAR E ESCANEAR
+    </button>
+    
+    <button id="stopBtn" onclick="stopCamera()" style="display:none;" class="red">
+      ❌ PARAR
+    </button>
+    
+    <div id="status" class="status info">
+      Testando métodos alternativos para acessar a câmera
+    </div>
+    
+    <div id="videoContainer">
+      <video id="video" autoplay playsinline></video>
+    </div>
+    
+    <canvas id="canvas" width="640" height="480"></canvas>
+    
+    <input type="file" accept="image/*" capture="camera" id="fileInput" style="display:none;" onchange="processImageFile(this)">
+    
+    <button onclick="document.getElementById('fileInput').click()" class="info">
+      📁 OU SELECIONAR FOTO
+    </button>
+    
+    <div id="result"></div>
+  </div>
+
+  <!-- Incluir a biblioteca ZXing para decodificação -->
+  <script src="https://unpkg.com/@zxing/library@latest/umd/index.min.js"></script>
+
+  <script>
+    let stream = null;
+    let video = document.getElementById('video');
+    let canvas = document.getElementById('canvas');
+    let ctx = canvas.getContext('2d');
+    let codeReader = null;
+
+    function updateStatus(message, type = 'info') {
+      const status = document.getElementById('status');
+      status.className = `status ${type}`;
+      status.innerHTML = message;
+    }
+
+    function showResult(text) {
+      const result = document.getElementById('result');
+      result.style.display = 'block';
+      result.innerHTML = `✅ <strong>Código detectado:</strong><br>${text}`;
+      
+      // Vibrar se suportado
+      if (navigator.vibrate) {
+        navigator.vibrate([200, 100, 200]);
+      }
+    }
+
+    // Inicializar ZXing
+    window.addEventListener('load', () => {
+      if (typeof ZXing !== 'undefined') {
+        codeReader = new ZXing.BrowserMultiFormatReader();
+        updateStatus('✅ Biblioteca de códigos carregada. Teste a câmera!', 'success');
+      } else {
+        updateStatus('❌ Erro ao carregar biblioteca', 'error');
+      }
+    });
+
+    async function testLegacyCamera() {
+      updateStatus('🔍 Testando acesso à câmera...', 'warning');
+
+      // Método 1: getUserMedia moderno (se disponível)
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          const testStream = await navigator.mediaDevices.getUserMedia({ video: true });
+          updateStatus('✅ Método moderno funcionou!', 'success');
+          testStream.getTracks().forEach(track => track.stop());
+          document.getElementById('startBtn').style.display = 'block';
+          return;
+        } catch (e) {
+          updateStatus('❌ Método moderno falhou: ' + e.message, 'error');
+        }
+      }
+
+      // Método 2: getUserMedia legacy
+      const getUserMedia = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia;
+      
+      if (getUserMedia) {
+        getUserMedia.call(navigator, 
+          { video: true },
+          (testStream) => {
+            updateStatus('✅ Método legacy funcionou!', 'success');
+            testStream.getTracks().forEach(track => track.stop());
+            document.getElementById('startBtn').style.display = 'block';
+          },
+          (error) => {
+            updateStatus('❌ Método legacy falhou: ' + error.message, 'error');
+            showFileInput();
+          }
+        );
+      } else {
+        updateStatus('❌ Câmera não suportada. Use seleção de arquivo.', 'error');
+        showFileInput();
+      }
+    }
+
+    function showFileInput() {
+      updateStatus('📁 Câmera não disponível. Use "SELECIONAR FOTO" para escanear uma imagem.', 'warning');
+    }
+
+    async function startLegacyCamera() {
+      updateStatus('📷 Iniciando câmera...', 'warning');
+
+      try {
+        // Tentar método moderno primeiro
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          stream = await navigator.mediaDevices.getUserMedia({ 
+            video: { 
+              facingMode: 'environment',
+              width: { ideal: 640 },
+              height: { ideal: 480 }
+            } 
+          });
+        } else {
+          // Método legacy
+          const getUserMedia = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia;
+          
+          return new Promise((resolve, reject) => {
+            getUserMedia.call(navigator,
+              { video: true },
+              (legacyStream) => {
+                stream = legacyStream;
+                resolve();
+              },
+              reject
+            );
+          }).then(() => {
+            setupVideo();
+          });
+        }
+        
+        setupVideo();
+        
+      } catch (error) {
+        updateStatus('❌ Erro ao iniciar câmera: ' + error.message, 'error');
+      }
+    }
+
+    function setupVideo() {
+      video.srcObject = stream;
+      video.play();
+      
+      document.getElementById('videoContainer').style.display = 'block';
+      document.getElementById('startBtn').style.display = 'none';
+      document.getElementById('captureBtn').style.display = 'block';
+      document.getElementById('stopBtn').style.display = 'block';
+      
+      updateStatus('📱 Câmera ativa! Clique em "CAPTURAR" quando posicionar o código.', 'info');
+    }
+
+    function captureAndScan() {
+      if (!stream) return;
+      
+      updateStatus('📸 Capturando imagem...', 'warning');
+      
+      // Capturar frame do vídeo
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      
+      // Converter para ImageData
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      
+      // Tentar decodificar com ZXing
+      if (codeReader) {
+        try {
+          const result = codeReader.decodeFromImageData(imageData);
+          if (result) {
+            showResult(result.text);
+            updateStatus('✅ Código encontrado!', 'success');
+          } else {
+            updateStatus('❌ Nenhum código encontrado. Tente novamente.', 'error');
+          }
+        } catch (error) {
+          updateStatus('❌ Erro ao decodificar: ' + error.message, 'error');
+        }
+      }
+    }
+
+    function processImageFile(input) {
+      if (!input.files || !input.files[0]) return;
+      
+      updateStatus('📁 Processando imagem...', 'warning');
+      
+      const file = input.files[0];
+      const reader = new FileReader();
+      
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          // Desenhar imagem no canvas
+          canvas.width = img.width;
+          canvas.height = img.height;
+          ctx.drawImage(img, 0, 0);
+          
+          // Tentar decodificar
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          
+          if (codeReader) {
+            try {
+              const result = codeReader.decodeFromImageData(imageData);
+              if (result) {
+                showResult(result.text);
+                updateStatus('✅ Código encontrado na imagem!', 'success');
+              } else {
+                updateStatus('❌ Nenhum código encontrado na imagem.', 'error');
+              }
+            } catch (error) {
+              updateStatus('❌ Erro ao processar imagem: ' + error.message, 'error');
+            }
+          }
+        };
+        img.src = e.target.result;
+      };
+      
+      reader.readAsDataURL(file);
+    }
+
+    function stopCamera() {
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+      }
+      
+      document.getElementById('videoContainer').style.display = 'none';
+      document.getElementById('startBtn').style.display = 'block';
+      document.getElementById('captureBtn').style.display = 'none';
+      document.getElementById('stopBtn').style.display = 'none';
+      
+      updateStatus('📱 Câmera parada.', 'info');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📱 Scanner FINAL (Funciona sempre)</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 15px;
+      margin: 0;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 400px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 20px;
+      padding: 25px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    }
+    h1 {
+      color: #4a5568;
+      margin-bottom: 10px;
+      font-size: 24px;
+    }
+    .subtitle {
+      color: #718096;
+      font-size: 14px;
+      margin-bottom: 25px;
+    }
+    
+    button {
+      width: 100%;
+      margin: 8px 0;
+      padding: 16px;
+      font-size: 16px;
+      font-weight: bold;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+    button:active {
+      transform: scale(0.95);
+    }
+    
+    .primary { background: #4299e1; color: white; }
+    .success { background: #48bb78; color: white; }
+    .warning { background: #ed8936; color: white; }
+    .danger { background: #f56565; color: white; }
+    
+    #fileInput {
+      display: none;
+    }
+    
+    #preview {
+      margin: 15px 0;
+      border-radius: 10px;
+      overflow: hidden;
+      max-width: 100%;
+      display: none;
+    }
+    
+    #result {
+      margin: 15px 0;
+      padding: 15px;
+      border-radius: 10px;
+      background: #f0fff4;
+      border: 2px solid #48bb78;
+      display: none;
+      word-break: break-all;
+    }
+    
+    .status {
+      margin: 15px 0;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .status.error { background: #fed7d7; color: #c53030; }
+    .status.success { background: #f0fff4; color: #2f855a; }
+    .status.info { background: #ebf8ff; color: #2b6cb0; }
+    .status.warning { background: #fefcbf; color: #b7791f; }
+    
+    .loading {
+      display: inline-block;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📱 Scanner Universal</h1>
+    <p class="subtitle">Funciona em qualquer dispositivo</p>
+    
+    <button onclick="takePicture()" class="primary">
+      📷 TIRAR FOTO DO CÓDIGO
+    </button>
+    
+    <button onclick="selectFromGallery()" class="success">
+      🖼️ ESCOLHER DA GALERIA
+    </button>
+    
+    <input type="file" 
+           id="fileInput" 
+           accept="image/*" 
+           capture="environment"
+           onchange="processImage(this.files[0])">
+    
+    <input type="file" 
+           id="galleryInput" 
+           accept="image/*" 
+           onchange="processImage(this.files[0])">
+    
+    <div id="status" class="status info">
+      Escolha uma opção acima para escanear códigos
+    </div>
+    
+    <img id="preview" alt="Preview">
+    <div id="result"></div>
+    
+    <div style="margin-top: 20px; font-size: 12px; color: #718096;">
+      ✅ Funciona com QR Code e Código de Barras<br>
+      ✅ Não precisa de internet após carregar<br>
+      ✅ Compatível com todos os navegadores
+    </div>
+  </div>
+
+  <!-- Biblioteca jsQR - mais confiável -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  
+  <!-- Biblioteca QuaggaJS para códigos de barras -->
+  <script src="https://cdn.jsdelivr.net/npm/quagga@0.12.1/dist/quagga.min.js"></script>
+
+  <script>
+    let galleryInput;
+
+    function updateStatus(message, type = 'info') {
+      const status = document.getElementById('status');
+      status.className = `status ${type}`;
+      status.innerHTML = message;
+    }
+
+    function showResult(text, type = 'QR Code') {
+      const result = document.getElementById('result');
+      result.style.display = 'block';
+      result.innerHTML = `
+        <div style="text-align: center;">
+          <div style="font-size: 18px; margin-bottom: 10px;">✅ ${type} Detectado!</div>
+          <div style="font-family: monospace; font-size: 16px; background: #e2e8f0; padding: 10px; border-radius: 5px;">
+            ${text}
+          </div>
+          <div style="margin-top: 10px; font-size: 12px; color: #718096;">
+            Toque no código para copiar
+          </div>
+        </div>
+      `;
+      
+      // Fazer o resultado clicável para copiar
+      result.onclick = () => {
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(text).then(() => {
+            updateStatus('📋 Código copiado para a área de transferência!', 'success');
+          });
+        }
+      };
+      
+      // Vibrar se suportado
+      if (navigator.vibrate) {
+        navigator.vibrate([200, 100, 200]);
+      }
+    }
+
+    function takePicture() {
+      document.getElementById('fileInput').click();
+    }
+
+    function selectFromGallery() {
+      if (!galleryInput) {
+        galleryInput = document.getElementById('galleryInput');
+        galleryInput.style.display = 'none';
+        document.body.appendChild(galleryInput);
+      }
+      galleryInput.click();
+    }
+
+    function processImage(file) {
+      if (!file) return;
+      
+      updateStatus('<span class="loading">⏳</span> Processando imagem...', 'info');
+      
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          // Mostrar preview
+          const preview = document.getElementById('preview');
+          preview.src = e.target.result;
+          preview.style.display = 'block';
+          
+          // Processar imagem
+          processImageData(img);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function processImageData(img) {
+      // Criar canvas
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      
+      // Redimensionar se necessário (para performance)
+      const maxSize = 1000;
+      let { width, height } = img;
+      
+      if (width > maxSize || height > maxSize) {
+        const ratio = Math.min(maxSize / width, maxSize / height);
+        width *= ratio;
+        height *= ratio;
+      }
+      
+      canvas.width = width;
+      canvas.height = height;
+      ctx.drawImage(img, 0, 0, width, height);
+      
+      // Tentar detectar QR Code primeiro
+      const imageData = ctx.getImageData(0, 0, width, height);
+      
+      if (typeof jsQR !== 'undefined') {
+        const qrCode = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: "dontInvert",
+        });
+        
+        if (qrCode) {
+          showResult(qrCode.data, 'QR Code');
+          updateStatus('✅ QR Code detectado com sucesso!', 'success');
+          return;
+        }
+      }
+      
+      // Se não encontrou QR, tentar código de barras
+      if (typeof Quagga !== 'undefined') {
+        updateStatus('<span class="loading">⏳</span> Procurando código de barras...', 'info');
+        
+        // Converter canvas para imagem base64
+        const dataURL = canvas.toDataURL();
+        
+        Quagga.decodeSingle({
+          decoder: {
+            readers: [
+              "code_128_reader",
+              "ean_reader",
+              "ean_8_reader",
+              "code_39_reader",
+              "code_39_vin_reader",
+              "codabar_reader",
+              "upc_reader",
+              "upc_e_reader",
+              "i2of5_reader"
+            ]
+          },
+          locate: true,
+          src: dataURL
+        }, function(result) {
+          if (result && result.codeResult) {
+            showResult(result.codeResult.code, 'Código de Barras');
+            updateStatus('✅ Código de barras detectado com sucesso!', 'success');
+          } else {
+            updateStatus('❌ Nenhum código encontrado na imagem. Tente uma foto mais clara.', 'error');
+          }
+        });
+      } else {
+        updateStatus('❌ Nenhum QR Code encontrado. Bibliotecas de código de barras não carregaram.', 'error');
+      }
+    }
+
+    // Verificar se as bibliotecas carregaram
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        let features = [];
+        
+        if (typeof jsQR !== 'undefined') {
+          features.push('QR Code');
+        }
+        
+        if (typeof Quagga !== 'undefined') {
+          features.push('Código de Barras');
+        }
+        
+        if (features.length > 0) {
+          updateStatus(`✅ Pronto! Suporte para: ${features.join(', ')}`, 'success');
+        } else {
+          updateStatus('⚠️ Algumas bibliotecas não carregaram. Funcionalidade limitada.', 'warning');
+        }
+      }, 2000);
+    });
+
+    // Drag and drop support
+    const container = document.querySelector('.container');
+    
+    container.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      container.style.backgroundColor = '#f7fafc';
+    });
+    
+    container.addEventListener('dragleave', () => {
+      container.style.backgroundColor = 'white';
+    });
+    
+    container.addEventListener('drop', (e) => {
+      e.preventDefault();
+      container.style.backgroundColor = 'white';
+      
+      const files = e.dataTransfer.files;
+      if (files.length > 0) {
+        processImage(files[0]);
+      }
+    });
+  </script>
+</body>
+</html>

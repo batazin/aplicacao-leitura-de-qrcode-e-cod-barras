@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🔍 Teste de Compatibilidade</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+      text-align: center;
+      background: #f5f5f5;
+    }
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      margin: 10px auto;
+      max-width: 400px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    button {
+      width: 100%;
+      padding: 15px;
+      margin: 10px 0;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .test { background: #ffa726; color: white; }
+    .success { background: #4caf50; color: white; }
+    .error { background: #f44336; color: white; }
+    .info { background: #2196f3; color: white; }
+    pre {
+      text-align: left;
+      background: #f0f0f0;
+      padding: 10px;
+      border-radius: 5px;
+      font-size: 12px;
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🔍 Diagnóstico Completo</h1>
+    <p>Vamos descobrir exatamente qual é o problema!</p>
+    
+    <button onclick="runDiagnostic()" class="test">
+      🩺 EXECUTAR DIAGNÓSTICO
+    </button>
+    
+    <button onclick="testBasicCamera()" class="info">
+      📷 TESTE BÁSICO DA CÂMERA
+    </button>
+    
+    <button onclick="forceCamera()" class="success">
+      💪 FORÇAR ACESSO À CÂMERA
+    </button>
+    
+    <div id="results"></div>
+  </div>
+
+  <script>
+    function log(message, type = 'info') {
+      const results = document.getElementById('results');
+      const color = type === 'error' ? '#f44336' : type === 'success' ? '#4caf50' : '#333';
+      results.innerHTML += `<div style="color: ${color}; margin: 5px 0;">${message}</div>`;
+    }
+
+    function runDiagnostic() {
+      document.getElementById('results').innerHTML = '<h3>📊 Relatório de Compatibilidade:</h3>';
+      
+      // 1. Informações básicas
+      log(`📱 <strong>Navegador:</strong> ${navigator.userAgent}`);
+      log(`🌐 <strong>Protocolo:</strong> ${location.protocol}`);
+      log(`🏠 <strong>Host:</strong> ${location.hostname}:${location.port}`);
+      log(`📍 <strong>URL Completa:</strong> ${location.href}`);
+      
+      // 2. Verificar APIs disponíveis
+      log(`<br>🔍 <strong>APIs Disponíveis:</strong>`);
+      log(`• navigator.mediaDevices: ${!!navigator.mediaDevices ? '✅' : '❌'}`);
+      log(`• getUserMedia: ${!!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? '✅' : '❌'}`);
+      log(`• navigator.getUserMedia: ${!!navigator.getUserMedia ? '✅' : '❌'}`);
+      log(`• webkitGetUserMedia: ${!!navigator.webkitGetUserMedia ? '✅' : '❌'}`);
+      log(`• mozGetUserMedia: ${!!navigator.mozGetUserMedia ? '✅' : '❌'}`);
+      
+      // 3. Contexto de segurança
+      log(`<br>🔒 <strong>Contexto de Segurança:</strong>`);
+      log(`• isSecureContext: ${window.isSecureContext ? '✅' : '❌'}`);
+      log(`• HTTPS: ${location.protocol === 'https:' ? '✅' : '❌'}`);
+      log(`• Localhost: ${location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? '✅' : '❌'}`);
+      
+      // 4. Permissões
+      if (navigator.permissions) {
+        navigator.permissions.query({name: 'camera'}).then(permission => {
+          log(`• Permissão câmera: ${permission.state}`);
+        }).catch(e => {
+          log(`• Permissão câmera: Não disponível`);
+        });
+      }
+      
+      // 5. Diagnóstico final
+      setTimeout(() => {
+        log(`<br>🎯 <strong>Diagnóstico:</strong>`);
+        
+        if (!navigator.mediaDevices) {
+          log(`❌ PROBLEMA: Navegador muito antigo`, 'error');
+          log(`💡 SOLUÇÃO: Atualize para Chrome 53+ ou Safari 11+`, 'error');
+        } else if (!window.isSecureContext) {
+          log(`❌ PROBLEMA: Contexto inseguro (HTTP)`, 'error');
+          log(`💡 SOLUÇÃO: Use HTTPS ou localhost`, 'error');
+        } else {
+          log(`✅ Navegador compatível! Teste a câmera agora.`, 'success');
+        }
+      }, 1000);
+    }
+
+    async function testBasicCamera() {
+      log(`<br>📷 <strong>Testando câmera básica...</strong>`);
+      
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('API getUserMedia não disponível');
+        }
+        
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        log(`✅ Câmera acessível!`, 'success');
+        stream.getTracks().forEach(track => track.stop());
+        
+        // Teste com preferência de câmera
+        try {
+          const envStream = await navigator.mediaDevices.getUserMedia({ 
+            video: { facingMode: 'environment' } 
+          });
+          log(`✅ Câmera traseira disponível!`, 'success');
+          envStream.getTracks().forEach(track => track.stop());
+        } catch (e) {
+          log(`⚠️ Câmera traseira não disponível: ${e.message}`);
+        }
+        
+      } catch (error) {
+        log(`❌ Erro: ${error.name} - ${error.message}`, 'error');
+        
+        if (error.name === 'NotAllowedError') {
+          log(`💡 Permita o acesso à câmera`, 'error');
+        } else if (error.name === 'NotFoundError') {
+          log(`💡 Nenhuma câmera encontrada`, 'error');
+        } else if (error.name === 'NotSupportedError') {
+          log(`💡 Use HTTPS ou navegador mais recente`, 'error');
+        }
+      }
+    }
+
+    async function forceCamera() {
+      log(`<br>💪 <strong>Forçando todos os métodos...</strong>`);
+      
+      // Método 1: Modern API
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        log(`✅ Método moderno funcionou!`, 'success');
+        stream.getTracks().forEach(track => track.stop());
+        showCamera(stream);
+        return;
+      } catch (e) {
+        log(`❌ Método moderno falhou: ${e.message}`, 'error');
+      }
+      
+      // Método 2: Legacy webkit
+      if (navigator.webkitGetUserMedia) {
+        try {
+          navigator.webkitGetUserMedia(
+            { video: true },
+            (stream) => {
+              log(`✅ Método webkit funcionou!`, 'success');
+              showCamera(stream);
+            },
+            (error) => {
+              log(`❌ Método webkit falhou: ${error.message}`, 'error');
+            }
+          );
+          return;
+        } catch (e) {
+          log(`❌ Erro webkit: ${e.message}`, 'error');
+        }
+      }
+      
+      // Método 3: Legacy moz
+      if (navigator.mozGetUserMedia) {
+        try {
+          navigator.mozGetUserMedia(
+            { video: true },
+            (stream) => {
+              log(`✅ Método mozilla funcionou!`, 'success');
+              showCamera(stream);
+            },
+            (error) => {
+              log(`❌ Método mozilla falhou: ${error.message}`, 'error');
+            }
+          );
+          return;
+        } catch (e) {
+          log(`❌ Erro mozilla: ${e.message}`, 'error');
+        }
+      }
+      
+      log(`❌ TODOS OS MÉTODOS FALHARAM`, 'error');
+      log(`💡 Seu dispositivo pode não ter câmera ou o navegador é incompatível`, 'error');
+    }
+
+    function showCamera(stream) {
+      // Criar elemento de vídeo para mostrar a câmera
+      const video = document.createElement('video');
+      video.srcObject = stream;
+      video.autoplay = true;
+      video.style.width = '100%';
+      video.style.maxWidth = '300px';
+      video.style.borderRadius = '10px';
+      
+      const results = document.getElementById('results');
+      results.appendChild(video);
+      
+      setTimeout(() => {
+        stream.getTracks().forEach(track => track.stop());
+        video.remove();
+      }, 5000);
+    }
+
+    // Auto-executar diagnóstico ao carregar
+    window.addEventListener('load', () => {
+      setTimeout(runDiagnostic, 500);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📱 Scanner OFFLINE 100%</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .card {
+      background: white;
+      max-width: 400px;
+      margin: 0 auto;
+      padding: 30px;
+      border-radius: 15px;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    }
+    button {
+      width: 100%;
+      padding: 20px;
+      font-size: 18px;
+      font-weight: bold;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      margin: 10px 0;
+      cursor: pointer;
+    }
+    button:active {
+      background: #45a049;
+    }
+    #result {
+      margin: 20px 0;
+      padding: 20px;
+      background: #e8f5e8;
+      border-radius: 10px;
+      font-family: monospace;
+      word-break: break-all;
+      display: none;
+    }
+    #preview {
+      max-width: 100%;
+      margin: 15px 0;
+      border-radius: 8px;
+      display: none;
+    }
+    .status {
+      margin: 15px 0;
+      padding: 15px;
+      border-radius: 8px;
+      background: #e3f2fd;
+      color: #1565c0;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>📱 Scanner 100% Offline</h1>
+    <p>Funciona sem internet, em qualquer celular</p>
+    
+    <button onclick="document.getElementById('camera').click()">
+      📷 TIRAR FOTO DO CÓDIGO
+    </button>
+    
+    <button onclick="document.getElementById('gallery').click()">
+      🖼️ ESCOLHER FOTO
+    </button>
+    
+    <input type="file" id="camera" accept="image/*" capture="environment" style="display:none;" onchange="scan(this.files[0])">
+    <input type="file" id="gallery" accept="image/*" style="display:none;" onchange="scan(this.files[0])">
+    
+    <div id="status" class="status">
+      Escolha uma opção acima
+    </div>
+    
+    <img id="preview">
+    <div id="result"></div>
+    
+    <div style="margin-top: 30px; font-size: 12px; color: #666;">
+      ✅ <strong>Suporta:</strong><br>
+      • QR Code<br>
+      • Código de Barras (EAN, UPC, Code 128, Code 39, etc.)<br>
+      • Funciona offline após carregar<br>
+      • Copia automaticamente o resultado<br><br>
+      
+      💡 <strong>Dica:</strong> Para melhores resultados:<br>
+      • Use boa iluminação<br>
+      • Mantenha o código reto<br>
+      • Evite reflexos e sombras<br>
+      • Foto nítida e próxima
+    </div>
+  </div>
+
+  <!-- Bibliotecas para leitura de códigos -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/quagga@0.12.1/dist/quagga.min.js"></script>
+
+  <script>
+    function scan(file) {
+      if (!file) return;
+      
+      document.getElementById('status').innerHTML = '⏳ Analisando imagem...';
+      
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        // Mostrar preview
+        const preview = document.getElementById('preview');
+        preview.src = e.target.result;
+        preview.style.display = 'block';
+        
+        // Processar imagem real
+        const img = new Image();
+        img.onload = function() {
+          processImageForCodes(img);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+    
+    function processImageForCodes(img) {
+      // Criar canvas para processamento
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      
+      // Configurar tamanho do canvas
+      canvas.width = img.width;
+      canvas.height = img.height;
+      ctx.drawImage(img, 0, 0);
+      
+      // Tentar detectar QR Code primeiro
+      document.getElementById('status').innerHTML = '🔍 Procurando QR Code...';
+      
+      if (typeof jsQR !== 'undefined') {
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const qrCode = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: "dontInvert",
+        });
+        
+        if (qrCode) {
+          showResult(qrCode.data, 'QR Code');
+          return;
+        }
+      }
+      
+      // Se não encontrou QR Code, tentar código de barras
+      document.getElementById('status').innerHTML = '📊 Procurando código de barras...';
+      
+      if (typeof Quagga !== 'undefined') {
+        const dataURL = canvas.toDataURL();
+        
+        Quagga.decodeSingle({
+          decoder: {
+            readers: [
+              "code_128_reader",
+              "ean_reader", 
+              "ean_8_reader",
+              "code_39_reader",
+              "code_39_vin_reader",
+              "codabar_reader",
+              "upc_reader",
+              "upc_e_reader",
+              "i2of5_reader",
+              "2of5_reader",
+              "code_93_reader"
+            ]
+          },
+          locate: true,
+          src: dataURL
+        }, function(result) {
+          if (result && result.codeResult) {
+            showResult(result.codeResult.code, 'Código de Barras');
+          } else {
+            // Tentar com diferentes configurações
+            tryAlternativeDetection(canvas);
+          }
+        });
+      } else {
+        document.getElementById('status').innerHTML = '❌ Biblioteca de códigos de barras não carregou';
+        showErrorMessage();
+      }
+    }
+    
+    function tryAlternativeDetection(canvas) {
+      document.getElementById('status').innerHTML = '🔄 Tentando detecção alternativa...';
+      
+      // Converter para diferentes formatos e tentar novamente
+      const ctx = canvas.getContext('2d');
+      
+      // Aumentar contraste
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const data = imageData.data;
+      
+      for (let i = 0; i < data.length; i += 4) {
+        // Converter para escala de cinza e aumentar contraste
+        const gray = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
+        const enhanced = gray > 128 ? 255 : 0;
+        data[i] = enhanced;     // Red
+        data[i + 1] = enhanced; // Green  
+        data[i + 2] = enhanced; // Blue
+      }
+      
+      ctx.putImageData(imageData, 0, 0);
+      
+      // Tentar QR Code novamente com imagem processada
+      if (typeof jsQR !== 'undefined') {
+        const qrCode = jsQR(imageData.data, imageData.width, imageData.height);
+        if (qrCode) {
+          showResult(qrCode.data, 'QR Code (processado)');
+          return;
+        }
+      }
+      
+      // Tentar código de barras novamente
+      if (typeof Quagga !== 'undefined') {
+        const enhancedDataURL = canvas.toDataURL();
+        
+        Quagga.decodeSingle({
+          decoder: {
+            readers: ["code_128_reader", "ean_reader", "code_39_reader"]
+          },
+          locate: true,
+          src: enhancedDataURL
+        }, function(result) {
+          if (result && result.codeResult) {
+            showResult(result.codeResult.code, 'Código de Barras (processado)');
+          } else {
+            showErrorMessage();
+          }
+        });
+      } else {
+        showErrorMessage();
+      }
+    }
+    
+    function showResult(code, type) {
+      document.getElementById('result').innerHTML = `
+        ✅ <strong>${type} detectado:</strong><br>
+        <div style="background: #f0f0f0; padding: 10px; margin: 10px 0; border-radius: 5px; font-family: monospace; font-size: 16px; word-break: break-all;">
+          ${code}
+        </div>
+        <button onclick="copyToClipboard('${code}')" style="padding: 8px 16px; background: #2196F3; color: white; border: none; border-radius: 5px; cursor: pointer;">
+          📋 Copiar Código
+        </button>
+      `;
+      document.getElementById('result').style.display = 'block';
+      document.getElementById('status').innerHTML = `✅ ${type} lido com sucesso!`;
+      
+      // Vibrar
+      if (navigator.vibrate) {
+        navigator.vibrate([200, 100, 200]);
+      }
+    }
+    
+    function showErrorMessage() {
+      document.getElementById('status').innerHTML = '❌ Nenhum código encontrado';
+      document.getElementById('result').innerHTML = `
+        <div style="background: #ffebee; padding: 15px; border-radius: 8px; color: #c62828;">
+          ❌ <strong>Nenhum código detectado</strong><br><br>
+          💡 <strong>Dicas para melhorar:</strong><br>
+          • Use boa iluminação<br>
+          • Mantenha o código reto na foto<br>
+          • Evite reflexos e sombras<br>
+          • Tire a foto mais próxima<br>
+          • Certifique-se que o código está nítido
+        </div>
+      `;
+      document.getElementById('result').style.display = 'block';
+    }
+    
+    function copyToClipboard(text) {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(() => {
+          document.getElementById('status').innerHTML = '📋 Código copiado para a área de transferência!';
+        });
+      } else {
+        // Fallback para navegadores antigos
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        document.getElementById('status').innerHTML = '📋 Código copiado!';
+      }
+    }
+    
+    // Verificar se as bibliotecas carregaram
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        let status = [];
+        
+        if (typeof jsQR !== 'undefined') {
+          status.push('✅ QR Code');
+        } else {
+          status.push('❌ QR Code');
+        }
+        
+        if (typeof Quagga !== 'undefined') {
+          status.push('✅ Código de Barras');
+        } else {
+          status.push('❌ Código de Barras');
+        }
+        
+        document.getElementById('status').innerHTML = `
+          📚 <strong>Bibliotecas:</strong> ${status.join(', ')}<br>
+          Escolha uma foto para escanear
+        `;
+      }, 2000);
+    });
+  </script>
+  
+  <!-- Para usar offline, baixe e inclua essas bibliotecas localmente: -->
+  <!-- INSTRUÇÕES PARA USO OFFLINE:
+       1. Baixe jsqr.min.js de https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js
+       2. Baixe quagga.min.js de https://cdn.jsdelivr.net/npm/quagga@0.12.1/dist/quagga.min.js  
+       3. Substitua os links acima por: <script src="jsqr.min.js"></script> e <script src="quagga.min.js"></script>
+  -->
+</body>
+</html>

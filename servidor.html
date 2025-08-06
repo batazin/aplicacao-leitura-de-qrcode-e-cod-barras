@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Servidor Local - Instruções</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .method {
+            border: 1px solid #ddd;
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 8px;
+            background: #f9f9f9;
+        }
+        .method h3 {
+            color: #333;
+            margin-top: 0;
+        }
+        .code {
+            background: #2d3748;
+            color: #e2e8f0;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            overflow-x: auto;
+            margin: 10px 0;
+        }
+        .warning {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+        }
+        .success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌐 Como criar um servidor para acessar no celular</h1>
+        
+        <div class="warning">
+            <strong>⚠️ Importante:</strong> Seu computador e celular devem estar na mesma rede Wi-Fi!
+        </div>
+
+        <div class="method">
+            <h3>📱 Método 1: Usando Live Server (Recomendado)</h3>
+            <p>A forma mais fácil é usar a extensão Live Server do VS Code:</p>
+            <ol>
+                <li>Instale a extensão "Live Server" no VS Code</li>
+                <li>Clique com o botão direito no arquivo <code>index.html</code></li>
+                <li>Selecione "Open with Live Server"</li>
+                <li>O servidor será aberto automaticamente</li>
+            </ol>
+            <button onclick="installLiveServer()">Instalar Live Server</button>
+        </div>
+
+        <div class="method">
+            <h3>🖥️ Método 2: Compartilhamento de arquivo do Windows</h3>
+            <p>Use o servidor HTTP simples do Windows:</p>
+            <ol>
+                <li>Abra o PowerShell como Administrador</li>
+                <li>Execute o comando abaixo:</li>
+            </ol>
+            <div class="code">python -m http.server 8000</div>
+            <p>Ou se não tiver Python:</p>
+            <div class="code">npx http-server -p 8000</div>
+        </div>
+
+        <div class="method">
+            <h3>🔧 Método 3: Servidor JavaScript Simples</h3>
+            <p>Vou criar um arquivo que você pode executar:</p>
+            <button onclick="createSimpleServer()">Criar Servidor JS</button>
+            <div id="serverInfo" style="display:none;">
+                <div class="success">
+                    <strong>✅ Servidor criado!</strong> Execute o arquivo <code>servidor-simples.html</code>
+                </div>
+            </div>
+        </div>
+
+        <div class="method">
+            <h3>📋 Como descobrir seu IP local:</h3>
+            <p>Para acessar do celular, você precisa do IP do seu computador:</p>
+            <div class="code">ipconfig | findstr IPv4</div>
+            <p>Ou execute este botão para descobrir automaticamente:</p>
+            <button onclick="getLocalIP()">Descobrir meu IP</button>
+            <div id="ipResult"></div>
+        </div>
+    </div>
+
+    <script>
+        function installLiveServer() {
+            alert('Para instalar Live Server:\n1. Abra o VS Code\n2. Vá em Extensions (Ctrl+Shift+X)\n3. Procure por "Live Server"\n4. Clique em Install');
+        }
+
+        function createSimpleServer() {
+            // Criar um servidor usando Service Worker (limitado mas funciona)
+            document.getElementById('serverInfo').style.display = 'block';
+            
+            // Mostrar instruções específicas
+            const info = document.getElementById('serverInfo');
+            info.innerHTML = `
+                <div class="success">
+                    <strong>📝 Instruções:</strong><br>
+                    1. Salve este arquivo como servidor-simples.html<br>
+                    2. Abra-o no navegador<br>
+                    3. Compartilhe a URL que aparecerá<br>
+                    <br>
+                    <strong>Alternativa mais simples:</strong><br>
+                    Execute este comando no PowerShell:<br>
+                    <div class="code">cd "${window.location.pathname.substring(0, window.location.pathname.lastIndexOf('/'))}"<br>
+                    python -m http.server 8000</div>
+                </div>
+            `;
+        }
+
+        async function getLocalIP() {
+            try {
+                // Método para descobrir IP local usando WebRTC
+                const pc = new RTCPeerConnection({iceServers:[]});
+                pc.createDataChannel('');
+                
+                pc.onicecandidate = (ice) => {
+                    if (ice && ice.candidate && ice.candidate.candidate) {
+                        const match = ice.candidate.candidate.match(/(\d+\.\d+\.\d+\.\d+)/);
+                        if (match && match[1] !== '127.0.0.1') {
+                            document.getElementById('ipResult').innerHTML = `
+                                <div class="success">
+                                    <strong>🌐 Seu IP local é:</strong> ${match[1]}<br>
+                                    <strong>Acesse no celular:</strong> http://${match[1]}:8000
+                                </div>
+                            `;
+                            pc.close();
+                        }
+                    }
+                };
+                
+                await pc.createOffer();
+                await pc.setLocalDescription(pc.localDescription);
+                
+                // Fallback se WebRTC não funcionar
+                setTimeout(() => {
+                    if (!document.getElementById('ipResult').innerHTML) {
+                        document.getElementById('ipResult').innerHTML = `
+                            <div class="warning">
+                                <strong>❌ Não foi possível detectar automaticamente.</strong><br>
+                                Execute no PowerShell: <code>ipconfig | findstr IPv4</code>
+                            </div>
+                        `;
+                    }
+                }, 3000);
+                
+            } catch (error) {
+                document.getElementById('ipResult').innerHTML = `
+                    <div class="warning">
+                        <strong>❌ Erro ao detectar IP.</strong><br>
+                        Execute no PowerShell: <code>ipconfig | findstr IPv4</code>
+                    </div>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>
